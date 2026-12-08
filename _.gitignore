@@ -1,0 +1,12 @@
+# Databricks Asset Bundles (estado local do deploy)
+.databricks/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Segredos: nunca versionar (a API da Câmara não usa chave, mas a regra vale para todo o repositório)
+.env
+*.env
