@@ -1,0 +1,89 @@
+# Databricks Asset Bundle do projeto lakehouse-camara.
+#
+# Pipeline: Landing -> Bronze -> Silver -> Gold -> Validação final.
+# Roda em compute serverless (nenhuma task declara cluster), que é o que o Free Edition oferece.
+#
+# Autenticação: nenhuma credencial fica neste arquivo. O CLI usa um perfil criado com
+# `databricks auth login` (OAuth). Se preferir fixar o workspace aqui, descomente a linha `host`.
+#
+# Comandos (rodar na raiz do repositório clonado):
+#   databricks bundle validate -t dev
+#   databricks bundle deploy   -t dev
+#   databricks bundle run pipeline_votacoes -t dev
+
+bundle:
+  name: lakehouse_camara
+
+targets:
+  dev:
+    mode: development
+    default: true
+    # workspace:
+    #   host: https://SEU-WORKSPACE.cloud.databricks.com
+
+resources:
+  jobs:
+    pipeline_votacoes:
+      name: pipeline_votacoes_camara
+      description: >-
+        Extrai as votações da API de Dados Abertos da Câmara de um ano, e processa
+        Landing, Bronze, Silver e Gold, terminando com a validação final.
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      queue:
+        enabled: true
+
+      # Parâmetro do Job: o ano da fatia. Cada task o recebe em base_parameters.
+      parameters:
+        - name: ano
+          default: "2025"
+
+      tasks:
+        - task_key: extracao_landing
+          description: API da Câmara -> JSON no volume landing (conferência contra o X-Total-Count)
+          notebook_task:
+            notebook_path: ./notebooks/01_extracao_landing.py
+            base_parameters:
+              ano: "{{job.parameters.ano}}"
+
+        - task_key: bronze
+          description: Notebook único da Bronze; o ano define a pasta de origem e a tabela de destino
+          depends_on:
+            - task_key: extracao_landing
+          notebook_task:
+            notebook_path: ./notebooks/02_bronze.py
+            base_parameters:
+              ano: "{{job.parameters.ano}}"
+
+        - task_key: silver
+          description: Contrato, qualidade e MERGE por id com condição de versão
+          depends_on:
+            - task_key: bronze
+          notebook_task:
+            notebook_path: ./notebooks/03_silver.sql
+            base_parameters:
+              ano: "{{job.parameters.ano}}"
+
+        - task_key: gold_votacoes_orgao_mes
+          description: Gold por órgão e mês, com reconciliação contra a Silver
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ./notebooks/04a_gold_votacoes_orgao_mes.sql
+
+        - task_key: gold_votacoes_dia_semana
+          description: Gold por dia da semana e grupo de órgão, com reconciliação contra a Silver
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ./notebooks/04b_gold_votacoes_dia_semana.sql
+
+        - task_key: validacao_final
+          description: Consistência entre camadas, contrato documentado e idempotência do MERGE
+          depends_on:
+            - task_key: gold_votacoes_orgao_mes
+            - task_key: gold_votacoes_dia_semana
+          notebook_task:
+            notebook_path: ./notebooks/05_validacao_final.sql
+            base_parameters:
+              ano: "{{job.parameters.ano}}"

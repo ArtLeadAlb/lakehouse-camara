@@ -90,6 +90,19 @@ Consistência com o perfil: 64 linhas mantidas com marca = 64 votações sem `da
 
 Ainda a colar: tabela de contagem de violações por regra (seção 4, consulta anterior) e a conferência da seção 8.
 
+### Regras de qualidade, contagem registrada em `silver.qualidade_votacoes` (requisito 6)
+
+| regra | descrição | violações | tratamento |
+|---|---|---|---|
+| R1 | id não nulo | 0 | Falha o Job |
+| R2 | id sem repetição | 0 | Mantém a versão mais recente e descarta as outras |
+| R3 | data existe e está no ano da fatia | 0 | Falha o Job |
+| R4 | dataHoraRegistro preenchido (é a versão) | 64 | Mantém com marca R4; versão = data da votação às 00:00 |
+| R5 | dataHoraRegistro não está no futuro | 0 | Mantém com marca R5 |
+| R6 | aprovacao é 0, 1 ou nula | 0 | Vira nulo com marca R6 |
+
+Coerência: as 64 violações da R4 são as 64 linhas "mantidas com marca" da decisão de escopo.
+
 ## Gold (requisito 7)
 
 ### gold.votacoes_dia_semana (04b), completa
@@ -195,8 +208,25 @@ Linhas por camada: Bronze 13635, Silver 13635, `gold.votacoes_orgao_mes` 382, `g
 As checagens C6 a C9 reconciliam também a `gold.votacoes_orgao_mes` contra a Silver (votações e aprovadas),
 o que cobre a tabela de reconciliação da 04a que faltava colar.
 
+## Job e Asset Bundle (requisito 9), 2026-12-09
+
+Deploy pelo workspace (target `dev`); endereço do workspace e id do deployment omitidos:
+
+```
+[09/12/2026, 19:15:21] Running "deploy" on "dev" target
+Source-linked deployment is enabled. Deployed resources reference the source files in your working tree instead of separate copies.
+Created jobs.pipeline_votacoes
+Files: 0 uploaded, 0 deleted
+Resources: 1 created, 0 changed, 0 deleted, 0 unchanged
+[09/12/2026, 19:15:23] Finished "deploy" on "dev" target successfully
+```
+
+Execução do Job `pipeline_votacoes_camara`, `ano = 2025`: **Succeeded**, duração 9 min 2 s.
+
+Ainda a anexar: captura do run com as 6 tasks (`docs/run_job.png`).
+
 ## Pendentes
 
 - `printSchema` da Bronze e consulta 4 do perfil (placar).
-- Silver: contagem de violações por regra e conferência da seção 8.
-- Job: print do run com todas as tasks verdes.
+- Conferência da seção 8 do `03_silver.sql` (opcional: o `05_validacao_final` já cobre Bronze = Silver).
+- Captura do run do Job (imagem em `docs/run_job.png`).
